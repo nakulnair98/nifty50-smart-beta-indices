@@ -9,6 +9,8 @@ st.set_page_config(page_title="NIFTY 50 Smart-Beta Indices", layout="wide")
 DATA = Path(__file__).parent / "data"
 INDICES = ["Equal Weight", "Inverse Vol", "Min Variance"]
 ALL = INDICES + ["NIFTY 50"]
+COLOURS = {"Equal Weight": "#1f77b4", "Inverse Vol": "#ff7f0e",
+           "Min Variance": "#2ca02c", "NIFTY 50": "#7f7f7f"}
 
 
 @st.cache_data
@@ -26,9 +28,13 @@ weights = d["index_weights"].merge(securities, on="ticker")
 st.title("Smart-Beta Indices on the NIFTY 50")
 st.caption("Equal-weight, inverse-volatility and minimum-variance indices · quarterly rebalancing · "
            "10% stock cap · 31 Dec 2021 – 26 Nov 2026 · backtested, price return")
+st.markdown("**Key finding:** minimum variance cut volatility below the NIFTY 50 but fell 24% from its peak, "
+            "because it concentrated in defensive sectors that lagged from late 2024. "
+            "Use the sidebar to compare the indices.")
 
 with st.sidebar:
-    focus = st.selectbox("Index", INDICES, index=2)
+    focus = st.selectbox("Focus index", INDICES, index=2,
+                     help="Sets the headline numbers and the Holdings and Risk tabs.")
     shown = st.multiselect("Show on charts", ALL, default=ALL)
     st.markdown("---")
     st.markdown("**Read before using the numbers**\n\n"
@@ -49,12 +55,12 @@ for col, (label, metric, fmt, colour) in zip(st.columns(4), cards):
 tab_perf, tab_hold, tab_risk, tab_about = st.tabs(["Performance", "Holdings", "Risk", "Findings"])
 
 with tab_perf:
-    fig = px.line(levels[shown], title="Index levels (base 1000)",
+    fig = px.line(levels[shown], title="Index levels (base 1000)", color_discrete_map=COLOURS,
                   labels={"value": "Index level", "date": "", "index_name": ""})
     st.plotly_chart(fig, width="stretch")
 
     drawdown = levels[shown] / levels[shown].cummax() - 1
-    fig = px.line(drawdown, title="Drawdown from previous peak",
+    fig = px.line(drawdown, title="Drawdown from previous peak", color_discrete_map=COLOURS,
                   labels={"value": "Drawdown", "date": "", "index_name": ""})
     fig.update_yaxes(tickformat=".0%")
     st.plotly_chart(fig, width="stretch")
