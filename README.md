@@ -1,5 +1,7 @@
 # Smart-Beta Indices on the NIFTY 50: Construction, Risk and VaR
 
+**Live dashboard:** [https://nifty50-smart-beta-indices.streamlit.app/](https://nifty50-smart-beta-indices.streamlit.app/)
+
 I built three alternative weightings of the NIFTY 50 — equal weight, inverse volatility and minimum variance — with quarterly rebalancing and a 10% single-stock cap, then compared their performance, risk and tail risk against the NIFTY 50. The project uses only public data (Yahoo Finance, NSE Indices), SQLite for storage and data checks, and Python for the analysis.
 
 **Period:** 31 Dec 2021 – 26 Nov 2026 (index history), with a one-year estimation window before that.
