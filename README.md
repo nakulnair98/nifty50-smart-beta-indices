@@ -1,4 +1,4 @@
-# Smart-Beta Indices on the NIFTY 50: Construction, Risk, VaR and Options
+# NIFTY 50 Smart-Beta and Covered-Call Indices: Construction, Risk, and VaR
 
 **Live dashboard:** [https://nifty50-smart-beta-indices.streamlit.app/](https://nifty50-smart-beta-indices.streamlit.app/)
 
