@@ -1,12 +1,14 @@
-# Smart-Beta Indices on the NIFTY 50: Construction, Risk and VaR
+# Smart-Beta Indices on the NIFTY 50: Construction, Risk, VaR and Options
 
 **Live dashboard:** [https://nifty50-smart-beta-indices.streamlit.app/](https://nifty50-smart-beta-indices.streamlit.app/)
 
-I built three alternative weightings of the NIFTY 50 — equal weight, inverse volatility and minimum variance — with quarterly rebalancing and a 10% single-stock cap, then compared their performance, risk and tail risk against the NIFTY 50. The project uses only public data (Yahoo Finance, NSE Indices), SQLite for storage and data checks, and Python for the analysis.
+I built three alternative weightings of the NIFTY 50 — equal weight, inverse volatility and minimum variance — with quarterly rebalancing and a 10% single-stock cap, then compared their performance, risk and tail risk against the NIFTY 50. I then extended it with options: a Black-Scholes pricer checked against NSE quotes, a NIFTY covered-call backtest, and options VaR. The project uses only public data (Yahoo Finance, NSE, RBI), SQLite for storage and data checks, and Python for the analysis.
 
-**Period:** 31 Dec 2021 – 26 Nov 2026 (index history), with a one-year estimation window before that.
+**Periods:** smart-beta indices 31 Dec 2021 – 26 Nov 2026, with a one-year estimation window before that; covered-call backtest Feb 2015 – Nov 2026.
 
 ## Key results
+
+**Smart-beta indices**
 
 | | Equal Weight | Inverse Vol | Min Variance | NIFTY 50 |
 |---|---|---|---|---|
@@ -20,7 +22,19 @@ I built three alternative weightings of the NIFTY 50 — equal weight, inverse v
 | 1-day 99% VaR (historical) | 2.46% | 2.29% | 1.75% | 2.21% |
 | 1-day 99% ES (historical) | 3.26% | 3.04% | 2.27% | 3.11% |
 
-Returns are price returns (no dividends) for both the indices and the benchmark. Sharpe uses a constant 6.25% risk-free rate.
+**Covered calls on the NIFTY 50**
+
+| | NIFTY 50 | Covered call 2% OTM | Covered call 5% OTM |
+|---|---|---|---|
+| Annual return, priced at India VIX | 9.7% | 10.9% | 11.1% |
+| Annual return, priced at market volatility | 9.7% | **7.5%** | **8.8%** |
+| Sharpe ratio, market volatility | 0.27 | 0.14 | 0.23 |
+| Annual volatility | 16.2% | 12.7% | 14.5% |
+| Max drawdown | −38.4% | −35.7% | −37.4% |
+| Premium collected per year (market volatility) | – | 11.9% | 4.1% |
+| Months called away | – | 37% | 15% |
+
+All returns are price returns (no dividends) for both the strategies and the benchmark. Sharpe uses a constant 6.25% risk-free rate. "Market volatility" scales India VIX down to the at-the-money implied volatility observed on NSE (ratio 0.86 on 27-Nov-2026).
 
 ## What I found
 
@@ -34,6 +48,10 @@ Returns are price returns (no dividends) for both the indices and the benchmark.
 
 **5. For high-turnover strategies, measure VaR on current holdings.** Historical VaR on the min-variance index's own returns (1.86%) overstated current risk; applying today's weights to the same period gives 1.57%, in line with Monte Carlo. The index's past returns came from holdings it no longer has.
 
+**6. A covered call that looked better than the index wasn't.** Priced at India VIX, a monthly 2% OTM covered call beat the NIFTY 50 by 1.2% a year. But on NSE quotes VIX (16.6%) sat 2.4 points above at-the-money implied volatility (14.2%), so every premium was too high. Priced at market volatility, it trailed the index by 2.2% a year (Sharpe 0.14 vs 0.27). Volatility fell to 12.7%, but the 2020 drawdown was still −36% vs −38%: the premium cuts the upside more than it protects the downside.
+
+**7. Delta-normal VaR understates the risk of short options.** For long NIFTY plus short 2% OTM calls, delta-normal understated 10-day 99% VaR by 24% against full revaluation, because it misses the short call's negative gamma. Delta-gamma was within 2% at 1 day but overstated by 10% at 10 days.
+
 ## Charts
 
 ![Index levels](images/index_levels.png)
@@ -41,8 +59,9 @@ Returns are price returns (no dividends) for both the indices and the benchmark.
 ![Min Variance sector weights](images/min_variance_sector_weights.png)
 ![Monte Carlo distribution](images/monte_carlo_distribution.png)
 ![VaR backtest](images/var_backtest.png)
+![Covered call vs NIFTY 50](images/covered_call.png)
 
-More charts (efficient frontier, rolling volatility, CAPM scatter, risk vs weight, GBM paths) are in the notebooks.
+More charts (efficient frontier, rolling volatility, CAPM scatter, risk vs weight, GBM paths, options P&L profile) are in the notebooks.
 
 ## Method
 
@@ -72,32 +91,47 @@ More charts (efficient frontier, rolling volatility, CAPM scatter, risk vs weigh
 - GBM simulation of 1-year index paths: return distribution and probability of loss.
 - Rolling 252-day VaR forecasts (historical, normal, Student-t) backtested with exception counts and the Kupiec proportion-of-failures test.
 
+**Options** (`04_options_and_covered_calls.ipynb`)
+- Black-Scholes with a continuous dividend yield, the five Greeks (checked against finite differences) and implied volatility by root-finding.
+- Compared with NSE F&O bhavcopy closing prices for December 2026 NIFTY options on 27-Nov-2026, with a put-call parity test and the market-implied forward.
+- Covered call: at each month-end, sell a one-month call 2% or 5% out of the money (strike rounded to 50), priced at that day's India VIX and marked daily to the next roll; no look-ahead. Re-run with VIX scaled to at-the-money implied volatility.
+- Options VaR for ₹1 crore of NIFTY plus short calls: delta-normal, delta-gamma and full-revaluation Monte Carlo (100,000 scenarios), at 1 and 10 days.
+- Inputs: 91-day T-bill yield (5.87%) for current quotes; NIFTY 50 dividend yield 1.42% from the Oct-2026 factsheet.
+
 ## Limitations
 
 - **Survivorship bias:** today's constituents are applied to the whole history. Stocks that left the index (e.g. Wipro, IndusInd Bank, Hero MotoCorp) are missing and recent entrants are included with hindsight. A point-in-time universe would need historical constituent files.
 - **Ex-post frontier:** the efficient frontier uses realised returns over the full period, so it is a hindsight ceiling, not an achievable target.
-- **Constant risk-free rate** (6.25%, approximate 5-year average of the 91-day T-bill).
-- **No transaction costs.** At 10–20 bps one-way, the min-variance turnover would cost about 0.1–0.2% a year.
+- **Constant risk-free rate** (6.25%, approximate 5-year average of the 91-day T-bill) and a constant dividend yield.
+- **No transaction costs.** At 10–20 bps one-way, the min-variance turnover would cost about 0.1–0.2% a year. The covered calls also ignore bid-ask spreads, brokerage, STT and lot sizes.
 - **The Tata Motors demerger factor** uses the ex-date price ratio, which also removes that day's market move.
 - **Backtest at index level;** the stock-level Monte Carlo is a current snapshot. Kupiec tests the number of exceptions, not their clustering.
 - **GBM drift is the historical return,** so the expected-return figures inherit the survivorship bias; the volatility side is more reliable.
+- **India VIX as option volatility:** VIX sits above at-the-money implied volatility and ignores the skew, so it overprices the calls a covered call sells. The scaled run uses one day's ratio (0.86); a historical series of at-the-money implied vols would be better.
+- **Simplified option roll:** monthly rolls at calendar month-end rather than on the actual expiry (the last Tuesday of the month).
+- **Options VaR** has one risk factor and lognormal moves, and holds volatility constant, so it ignores vega risk and fat tails.
 
 ## Next steps
 
 - Point-in-time constituents to remove survivorship bias
 - Covariance shrinkage (Ledoit–Wolf) and a turnover penalty for minimum variance
 - EWMA or GARCH volatility for VaR, and the Christoffersen independence test
+- A history of NSE at-the-money implied volatility to price the covered call without VIX
+- Vega and volatility shocks in the options VaR
 
 ## Repository
 
 ```
-├── data/                   constituent list (database is rebuilt by notebook 01)
+├── app/                    Streamlit dashboard (reads the CSVs in app/data)
+├── data/                   constituent list and NSE option quotes (the database is rebuilt by notebook 01)
 ├── sql/data_checks.sql     SQL data-quality checks
 ├── notebooks/
 │   ├── 01_data_and_index_construction.ipynb
 │   ├── 02_performance_and_risk.ipynb
-│   └── 03_monte_carlo_and_backtest.ipynb
-└── images/                 charts
+│   ├── 03_monte_carlo_and_backtest.ipynb
+│   └── 04_options_and_covered_calls.ipynb
+├── images/                 charts
+└── factsheet.md            one-page comparison of the three indices
 ```
 
 ## How to run
@@ -105,6 +139,11 @@ More charts (efficient frontier, rolling volatility, CAPM scatter, risk vs weigh
 ```bash
 pip install -r requirements.txt
 ```
-Run the notebooks in order (01 → 02 → 03). Notebook 01 downloads the data and builds `data/nifty50.db`.
+Run the notebooks in order (01 → 04). Notebook 01 downloads the data and builds `data/nifty50.db`. To rerun the NSE quote comparison in notebook 04, download the F&O UDiFF bhavcopy for 27-Nov-2026 from nseindia.com into `data/`; the filtered quotes it produces are already in the repo.
 
-**Tools:** Python (pandas, NumPy, SciPy, statsmodels, matplotlib), SQLite, yfinance
+To run the dashboard locally:
+```bash
+streamlit run app/streamlit_app.py
+```
+
+**Tools:** Python (pandas, NumPy, SciPy, statsmodels, matplotlib, Plotly), SQLite, yfinance, Streamlit
