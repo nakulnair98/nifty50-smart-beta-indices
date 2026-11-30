@@ -1,4 +1,5 @@
 data/*.db
+data/BhavCopy_*.csv
 .ipynb_checkpoints/
 __pycache__/
 .venv/
